@@ -340,17 +340,12 @@
 		qcom,vref-batt-therm = <1800000>;
 
 		/*
-		 * No BV-4BW profile is available: use the 4.35 V reference
-		 * profile (OCV curve of a high voltage cell) with the BV-4BW
-		 * capacity, 3400 mAh at 4.35 V.
+		 * The Nokia BV-4BW profile from the Windows Phone image. The
+		 * 4.35 V reference profile used before kept its own FCC table
+		 * (2590 mAh, the fcc-mah override did not reach the fuel
+		 * gauge) and 198 mOhm instead of 90.
 		 */
-		/include/ "../batterydata-qrd-4v35-2500mah.dtsi"
-	};
-};
-
-&bandit_batterydata {
-	qcom,qrd-4v35-2500mAh-data {
-		qcom,fcc-mah = <3400>;
+		/include/ "batterydata-nokia-bv4bw.dtsi"
 	};
 };
 
