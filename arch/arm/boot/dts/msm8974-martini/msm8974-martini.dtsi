@@ -406,6 +406,8 @@
 	qcom,battery-data = <&martini_batterydata>;
 	/* 4.35 V from the profile when the pack is identified */
 	qcom,max-voltage-uv = <4100000>;
+	/* the UEFI keeps its state of charge in the BMS data registers */
+	qcom,uefi-soc-storage;
 };
 
 &pm8941_chg {
