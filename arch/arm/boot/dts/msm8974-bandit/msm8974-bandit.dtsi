@@ -349,6 +349,8 @@
 	status = "ok";
 	qcom,battery-data = <&bandit_batterydata>;
 	qcom,max-voltage-uv = <4350000>;
+	/* the UEFI keeps its state of charge in the BMS data registers */
+	qcom,uefi-soc-storage;
 };
 
 /*

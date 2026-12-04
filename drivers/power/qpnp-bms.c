@@ -67,6 +67,16 @@
 /* Extra bms registers */
 #define SOC_STORAGE_REG			0xB0
 #define IAVG_STORAGE_REG		0xB1
+/*
+ * The Qualcomm UEFI of the Windows Phone Lumias keeps its own state of
+ * charge in these two registers, in tenths of a percent (little endian),
+ * and trusts it when the phone restarts less than 30 minutes after the
+ * previous boot. The low byte is IAVG_STORAGE_REG: with the average
+ * current written there the UEFI reads a state of charge that can go
+ * over 100 % near a full battery, takes the battery for empty and stays
+ * on its charging screen as long as a charger is connected.
+ */
+#define UEFI_SOC_STORAGE_REG		0xB1
 #define BMS_FCC_COUNT			0xB2
 #define BMS_FCC_BASE_REG		0xB3 /* FCC updates - 0xB3 to 0xB7 */
 #define BMS_CHGCYL_BASE_REG		0xB8 /* FCC chgcyl - 0xB8 to 0xBC */
@@ -199,6 +209,7 @@ struct qpnp_bms_chip {
 	bool				use_ocv_thresholds;
 
 	bool				ignore_shutdown_soc;
+	bool				uefi_soc_storage;
 	bool				shutdown_soc_invalid;
 	int				shutdown_soc;
 	int				shutdown_iavg_ma;
@@ -1775,12 +1786,22 @@ static void backup_soc_and_iavg(struct qpnp_bms_chip *chip, int batt_temp,
 	int rc;
 	int iavg_ma = chip->prev_uuc_iavg_ma;
 
-	if (iavg_ma > MIN_IAVG_MA)
-		temp = (iavg_ma - MIN_IAVG_MA) / IAVG_STEP_SIZE_MA;
-	else
-		temp = 0;
+	if (chip->uefi_soc_storage) {
+		/* the state of charge the UEFI reads back, see above */
+		u16 uefi_soc = clamp(soc, 0, 100) * 10;
+		u8 buf[2] = { uefi_soc & 0xFF, uefi_soc >> 8 };
 
-	rc = qpnp_write_wrapper(chip, &temp, chip->base + IAVG_STORAGE_REG, 1);
+		rc = qpnp_write_wrapper(chip, buf,
+				chip->base + UEFI_SOC_STORAGE_REG, 2);
+	} else {
+		if (iavg_ma > MIN_IAVG_MA)
+			temp = (iavg_ma - MIN_IAVG_MA) / IAVG_STEP_SIZE_MA;
+		else
+			temp = 0;
+
+		rc = qpnp_write_wrapper(chip, &temp,
+				chip->base + IAVG_STORAGE_REG, 1);
+	}
 
 	/* store an invalid soc if temperature is below 5degC */
 	if (batt_temp > IGNORE_SOC_TEMP_DECIDEG)
@@ -3564,6 +3585,19 @@ static int read_shutdown_iavg_ma(struct qpnp_bms_chip *chip)
 	u8 iavg;
 	int rc;
 
+	/* the register holds the UEFI state of charge, not a current */
+	if (chip->uefi_soc_storage) {
+		u8 buf[2];
+
+		rc = qpnp_read_wrapper(chip, buf,
+				chip->base + UEFI_SOC_STORAGE_REG, 2);
+		if (!rc)
+			pr_info("uefi soc at boot %d.%d %%\n",
+				(buf[0] | buf[1] << 8) / 10,
+				(buf[0] | buf[1] << 8) % 10);
+		return MIN_IAVG_MA;
+	}
+
 	rc = qpnp_read_wrapper(chip, &iavg, chip->base + IAVG_STORAGE_REG, 1);
 	if (rc) {
 		pr_err("failed to read addr = %d %d assuming %d\n",
@@ -3925,6 +3959,7 @@ static inline int bms_read_properties(struct qpnp_bms_chip *chip)
 	if (chip->adjust_soc_low_threshold >= 45)
 		chip->adjust_soc_low_threshold = 45;
 
+	SPMI_PROP_READ_BOOL(uefi_soc_storage, "uefi-soc-storage");
 	SPMI_PROP_READ_BOOL(enable_fcc_learning, "enable-fcc-learning");
 	if (chip->enable_fcc_learning) {
 		SPMI_PROP_READ(min_fcc_learning_soc,
