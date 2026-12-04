@@ -102,6 +102,12 @@ Parent node required properties:
 - qcom,bms-iadc: Corresponding IADC device's phandle.
 
 Parent node optional properties:
+- qcom,uefi-soc-storage: A boolean for phones whose Qualcomm UEFI keeps its
+			own state of charge in the BMS data registers 0xB1 and
+			0xB2 (tenths of a percent), like the Windows Phone
+			Lumias. The BMS then stores the state of charge there
+			in that format instead of the average current in 0xB1,
+			and does not read a shutdown current back from it.
 - qcom,ignore-shutdown-soc: A boolean that controls whether BMS will
 			try to force the startup SoC to be the same as the
 			shutdown SoC. Defining it will make BMS ignore the
