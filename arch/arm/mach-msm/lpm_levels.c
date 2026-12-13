@@ -292,6 +292,16 @@ static int lpm_system_mode_select(
 		if (!system_level->available)
 			continue;
 
+		/*
+		 * Lumia: an offline core that was not seen collapsed may
+		 * still be running (lumia-tzpc.c). It is not counted in
+		 * num_powered_cores: keep the L2 as it is and the RPM awake.
+		 */
+		if (lumia_tzpc_offline_unseen() &&
+		    (system_level->notify_rpm ||
+		     system_level->l2_mode > default_l2_mode))
+			continue;
+
 		if (system_level->sync &&
 			system_level->num_cpu_votes != num_powered_cores)
 			continue;
